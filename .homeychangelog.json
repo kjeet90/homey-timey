@@ -1,4 +1,7 @@
 {
+    "1.5.0": {
+        "en": "Added wildcard support"
+    },
     "1.4.1": {
         "en": "Fixed issue where decimal to timestamp would sometimes be incorrect"
     },

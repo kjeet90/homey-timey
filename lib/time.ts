@@ -1,3 +1,16 @@
+export type TimeField =
+    | '*'
+    | number
+    | { startsWith: number } // e.g. 4* → { startsWith: 4 }
+    | { endsWith: number }; // e.g.: *0 -> { endsWith: 0 } 
+
+
+export type ParsedTime =
+    | string
+    | {
+        hour: TimeField;
+        minute: TimeField;
+    };
 
 export function timeToMinutes(time: string) {
     const [hour, minute] = time.split(':').map(Number);
@@ -48,4 +61,73 @@ export function convertDecimalToHHmm(time: string) {
 export function convertHToHHmm(time: string) {
     const hour = time + ':00';
     return hour.padStart(5, '0');
+}
+
+export function matchesTime(parsed: ParsedTime, currentTime: string): boolean {
+    if (typeof parsed === 'string') {
+        return parsed === currentTime;
+    }
+
+    const [h, m] = currentTime.split(':').map(Number);
+
+    const matchField = (field: TimeField, value: number) => {
+        if (field === '*') return true;
+        if (typeof field === 'number') return field === value;
+
+        const str = value.toString().padStart(2, '0');
+
+        if ('startsWith' in field) {
+            return str.startsWith(field.startsWith.toString());
+        }
+
+        if ('endsWith' in field) {
+            return str.endsWith(field.endsWith.toString());
+        }
+
+        return false;
+    };
+
+
+    return matchField(parsed.hour, h) && matchField(parsed.minute, m);
+}
+
+export function parseWildcardTime(timestamp: string): ParsedTime | null {
+    if (!timestamp.includes(':')) return null;
+
+    const [h, m] = timestamp.split(':');
+
+    const parseField = (value: string, max: number, fieldName: 'hour' | 'minute'): TimeField | null => {
+        if (value === '*') return '*';
+
+        // Prefix wildcard (e.g., 2* → startsWith)
+        if (/^\d\*$/.test(value)) {
+            return { startsWith: Number(value[0]) };
+        }
+
+        // Suffix wildcard (e.g., *1 → endsWith)
+        if (/^\*\d$/.test(value)) {
+            return { endsWith: Number(value[1]) };
+        }
+
+        // Exact number
+        const num = Number(value);
+        if (!Number.isInteger(num) || num < 0 || num > max) return null;
+
+        // Enforce strict 2-digit minutes
+        if (fieldName === 'minute' && value.length !== 2) return null;
+
+        return num;
+    };
+
+    const hour = parseField(h, 23, 'hour');
+    const minute = parseField(m, 59, 'minute');
+
+    if (hour === null || minute === null) return null;
+
+    // Normalize non-wildcard numbers to HH:mm string
+    if (typeof hour === 'number' && typeof minute === 'number') {
+        return `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+    }
+
+    return { hour, minute };
 }

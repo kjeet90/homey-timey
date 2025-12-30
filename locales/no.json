@@ -1,3 +1,4 @@
 {
-  "wrong-format": "Feil format '__input__' forventet 'H:mm', 'H.desimal' eller 'H'"
+  "wrong-format": "Feil format '__input__' forventet 'H:mm', 'H.desimal' eller 'H'",
+  "wildcard-not-allowed": "Wildcard '*' er kun tillatt i 'Klokken er' trigger kortet"
 }

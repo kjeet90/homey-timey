@@ -1,3 +1,4 @@
 {
-  "wrong-format": "Incorrect format '__input__' expected 'H:mm', 'H.decimal' or 'H'"
+  "wrong-format": "Incorrect format '__input__' expected 'H:mm', 'H.decimal' or 'H'",
+  "wildcard-not-allowed": "Wildcard '*' is only allowed in the 'The time is' trigger card "
 }

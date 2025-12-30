@@ -1,7 +1,7 @@
 'use strict';
 
 import Homey from 'homey';
-import { isCurrentTimeBetween, isEarlierThan, isLaterThan, convertDecimalToHHmm, convertHToHHmm, convertHmmToHHmm } from './lib/time';
+import { matchesTime, isCurrentTimeBetween, isEarlierThan, isLaterThan, convertDecimalToHHmm, convertHToHHmm, convertHmmToHHmm, parseWildcardTime, ParsedTime } from './lib/time';
 import { BL } from 'betterlogiclibrary';
 
 class Timey extends Homey.App {
@@ -35,12 +35,15 @@ class Timey extends Homey.App {
     }, 1000);
   }
 
-  async validateAndGetTime(timestamp: string) {
+  async validateAndGetTime(timestamp: string): Promise<ParsedTime | null> {
     timestamp = timestamp.trim();
     if (timestamp.startsWith('{[') && timestamp.endsWith(']}')) timestamp = await BL.decode(timestamp);
+
+    const wildcard = parseWildcardTime(timestamp);
+    if (wildcard !== null) return wildcard;
     if (timestamp.includes(':') && this.HmmRegEx.test(timestamp)) return convertHmmToHHmm(timestamp);
-    else if (timestamp.includes('.') && this.HdecimalRegEx.test(timestamp)) return convertDecimalToHHmm(timestamp);
-    else if (this.HRegEx.test(timestamp)) return convertHToHHmm(timestamp);
+    if (timestamp.includes('.') && this.HdecimalRegEx.test(timestamp)) return convertDecimalToHHmm(timestamp);
+    if (this.HRegEx.test(timestamp)) return convertHToHHmm(timestamp);
     return null;
   }
 
@@ -50,6 +53,11 @@ class Timey extends Homey.App {
       if (validatedTime === null) {
         this.error(`Incorrect format '${args.Time}' in condition flow card: 'time-is-earlier-than'`);
         throw this.homey.__("wrong-format", { input: args.Time });
+      }
+
+      if (typeof validatedTime !== 'string') {
+        this.error(`Wildcard not allowed in condition flow card: 'time-is-earlier-than'`);
+        throw this.homey.__("wildcard-not-allowed");
       }
       const result = isEarlierThan(validatedTime, this.currentTime);
       this.log(`Returning ${result} in time-is-earlier-than flow with time ${args.Time} (${validatedTime}) and the time is now ${this.currentTime}`);
@@ -64,6 +72,17 @@ class Timey extends Homey.App {
         this.error(`Incorrect format '${wrong}' in condition flow card: 'timestamp-is-earlier-than'`);
         throw this.homey.__("wrong-format", { input: wrong });
       }
+
+      if (typeof validatedTime1 !== 'string') {
+        this.error(`Wildcard not allowed for '${args.Time1}' in condition flow card: 'timestamp-is-earlier-than'`);
+        throw this.homey.__("wildcard-not-allowed");
+      }
+
+      if (typeof validatedTime2 !== 'string') {
+        this.error(`Wildcard not allowed for '${args.Time2}' in condition flow card: 'timestamp-is-earlier-than'`);
+        throw this.homey.__("wildcard-not-allowed");
+      }
+
       const result = isEarlierThan(validatedTime2, validatedTime1);
       this.log(`Returning ${result} in timestamp-is-earlier-than flow with time1 ${args.Time1}(${validatedTime1}), time2 ${args.Time2} (${validatedTime2})`);
       return result;
@@ -77,6 +96,17 @@ class Timey extends Homey.App {
         this.error(`Incorrect format '${wrong}' in condition flow card: 'timestamp-is-later-than'`);
         throw this.homey.__("wrong-format", { input: wrong });
       }
+
+      if (typeof validatedTime1 !== 'string') {
+        this.error(`Wildcard not allowed for '${args.Time1}' in condition flow card: 'timestamp-is-later-than'`);
+        throw this.homey.__("wildcard-not-allowed");
+      }
+
+      if (typeof validatedTime2 !== 'string') {
+        this.error(`Wildcard not allowed for '${args.Time2}' in condition flow card: 'timestamp-is-later-than'`);
+        throw this.homey.__("wildcard-not-allowed");
+      }
+
       const result = isLaterThan(validatedTime2, validatedTime1);
       this.log(`Returning ${result} in timestamp-is-later-than flow with time1 ${args.Time1}(${validatedTime1}), time2 ${args.Time2} (${validatedTime2})`);
       return result;
@@ -88,6 +118,12 @@ class Timey extends Homey.App {
         this.error(`Incorrect format '${args.Time}' in condition flow card: 'time-is-later-than'`);
         throw this.homey.__("wrong-format", { input: args.Time });
       }
+
+      if (typeof validatedTime !== 'string') {
+        this.error(`Wildcard not allowed in condition flow card: 'time-is-later-than'`);
+        throw this.homey.__("wildcard-not-allowed");
+      }
+
       const result = isLaterThan(validatedTime, this.currentTime);
       this.log(`Returning ${result} in time-is-later-than flow with time ${args.Time} (${validatedTime}) and the time is now ${this.currentTime}`);
       return result;
@@ -101,6 +137,18 @@ class Timey extends Homey.App {
         this.error(`Incorrect format '${wrong}' in condition flow card: 'time-is-between'`);
         throw this.homey.__("wrong-format", { input: wrong });
       }
+
+      if (typeof validatedTime1 !== 'string') {
+        this.error(`Wildcard not allowed for '${args.Time1}' in condition flow card: 'time-is-between'`);
+        throw this.homey.__("wildcard-not-allowed");
+      }
+
+      if (typeof validatedTime2 !== 'string') {
+        this.error(`Wildcard not allowed for '${args.Time2}' in condition flow card: 'time-is-between'`);
+        throw this.homey.__("wildcard-not-allowed");
+      }
+
+
       const result = isCurrentTimeBetween(validatedTime1, validatedTime2, this.currentTime);
       this.log(`Returning ${result} in time-is-between flow with time1 ${args.Time1}(${validatedTime1}), time2 ${args.Time2} (${validatedTime2}) and the time is now ${this.currentTime}`);
       return result;
@@ -110,9 +158,10 @@ class Timey extends Homey.App {
       const validatedTime = await this.validateAndGetTime(args.Time.toString());
       if (validatedTime === null) {
         this.error(`Incorrect format '${args.Time}' in trigger flow card: 'time-is'`);
+        return false;
       }
-      if (validatedTime === this.currentTime) this.log(`Triggering time-is flow with time ${args.Time} (${validatedTime}) since the time is now ${this.currentTime}`);
-      return validatedTime === this.currentTime;
+      if (matchesTime(validatedTime, this.currentTime)) this.log(`Triggering time-is flow with time ${args.Time} (${JSON.stringify(validatedTime)}) since the time is now ${this.currentTime}`);
+      return matchesTime(validatedTime, this.currentTime);
     });
   }
 

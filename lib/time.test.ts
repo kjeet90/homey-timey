@@ -189,3 +189,107 @@ describe('convertHToHHmm', () => {
         expect(time.convertHToHHmm('23')).toBe('23:00');
     })
 });
+
+describe('matchesTime', () => {
+    it('should match exact string times', () => {
+        expect(time.matchesTime('10:00', '10:00')).toBe(true);
+        expect(time.matchesTime('10:00', '10:01')).toBe(false);
+    });
+
+    it('should match numeric hours and minutes', () => {
+        expect(time.matchesTime({ hour: 10, minute: 0 }, '10:00')).toBe(true);
+        expect(time.matchesTime({ hour: 10, minute: 0 }, '10:01')).toBe(false);
+        expect(time.matchesTime({ hour: 10, minute: 0 }, '11:00')).toBe(false);
+    });
+
+    it('should match wildcards "*" for hour and minute', () => {
+        expect(time.matchesTime({ hour: '*', minute: 0 }, '10:00')).toBe(true);
+        expect(time.matchesTime({ hour: '*', minute: '*' }, '23:59')).toBe(true);
+        expect(time.matchesTime({ hour: 10, minute: '*' }, '10:30')).toBe(true);
+        expect(time.matchesTime({ hour: 10, minute: '*' }, '11:00')).toBe(false);
+    });
+
+    it('should match startsWith wildcard for hours', () => {
+        expect(time.matchesTime({ hour: { startsWith: 1 }, minute: 0 }, '10:00')).toBe(true);
+        expect(time.matchesTime({ hour: { startsWith: 2 }, minute: 0 }, '20:00')).toBe(true);
+        expect(time.matchesTime({ hour: { startsWith: 1 }, minute: 0 }, '11:00')).toBe(true);
+        expect(time.matchesTime({ hour: { startsWith: 1 }, minute: 0 }, '20:00')).toBe(false);
+    });
+
+    it('should match startsWith wildcard for minutes', () => {
+        expect(time.matchesTime({ hour: 10, minute: { startsWith: 5 } }, '10:50')).toBe(true);
+        expect(time.matchesTime({ hour: 10, minute: { startsWith: 5 } }, '10:51')).toBe(true);
+        expect(time.matchesTime({ hour: 10, minute: { startsWith: 5 } }, '10:58')).toBe(true);
+        expect(time.matchesTime({ hour: 10, minute: { startsWith: 5 } }, '10:45')).toBe(false);
+    });
+
+    it('should match endsWith wildcard for hours', () => {
+        expect(time.matchesTime({ hour: { endsWith: 3 }, minute: 0 }, '03:00')).toBe(true);
+        expect(time.matchesTime({ hour: { endsWith: 3 }, minute: 0 }, '13:00')).toBe(true);
+        expect(time.matchesTime({ hour: { endsWith: 3 }, minute: 0 }, '23:00')).toBe(true);
+        expect(time.matchesTime({ hour: { endsWith: 3 }, minute: 0 }, '12:00')).toBe(false);
+    });
+
+    it('should match endsWith wildcard for minutes', () => {
+        expect(time.matchesTime({ hour: 10, minute: { endsWith: 5 } }, '10:05')).toBe(true);
+        expect(time.matchesTime({ hour: 10, minute: { endsWith: 5 } }, '10:15')).toBe(true);
+        expect(time.matchesTime({ hour: 10, minute: { endsWith: 5 } }, '10:25')).toBe(true);
+        expect(time.matchesTime({ hour: 10, minute: { endsWith: 5 } }, '10:30')).toBe(false);
+    });
+
+    it('should return false for malformed TimeField objects', () => {
+        const parsed = {
+            hour: { foo: 1 } as any, // invalid field object 
+            minute: 0
+        };
+        expect(time.matchesTime(parsed, '10:00')).toBe(false);
+    });
+
+
+});
+
+describe('parseWildcardTime', () => {
+    it('should parse exact times', () => {
+        expect(time.parseWildcardTime('10:00')).toEqual('10:00');
+        expect(time.parseWildcardTime('00:05')).toEqual('00:05');
+    });
+
+    it('should parse "*" wildcards', () => {
+        expect(time.parseWildcardTime('*:00')).toEqual({ hour: '*', minute: 0 });
+        expect(time.parseWildcardTime('10:*')).toEqual({ hour: 10, minute: '*' });
+        expect(time.parseWildcardTime('*:*')).toEqual({ hour: '*', minute: '*' });
+    });
+
+    it('should parse startsWith wildcards', () => {
+        expect(time.parseWildcardTime('1*:00')).toEqual({ hour: { startsWith: 1 }, minute: 0 });
+        expect(time.parseWildcardTime('2*:5*')).toEqual({
+            hour: { startsWith: 2 },
+            minute: { startsWith: 5 }
+        });
+    });
+
+    it('should parse endsWith wildcards', () => {
+        expect(time.parseWildcardTime('*0:5*')).toEqual({
+            hour: { endsWith: 0 },
+            minute: { startsWith: 5 }
+        });
+        expect(time.parseWildcardTime('*3:*9')).toEqual({
+            hour: { endsWith: 3 },
+            minute: { endsWith: 9 }
+        });
+    });
+
+    it('should return null for invalid input', () => {
+        expect(time.parseWildcardTime('24:00')).toBeNull(); // invalid hour
+        expect(time.parseWildcardTime('12:60')).toBeNull(); // invalid minute
+        expect(time.parseWildcardTime('abc')).toBeNull();   // no colon
+        expect(time.parseWildcardTime('1x:00')).toBeNull(); // invalid format
+    });
+
+    it('should return null when minute is numeric but not exactly 2 digits', () => {
+        expect(time.parseWildcardTime('10:5')).toBeNull();
+        expect(time.parseWildcardTime('10:7')).toBeNull();
+        expect(time.parseWildcardTime('10:123')).toBeNull();
+    });
+
+});
